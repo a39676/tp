@@ -16,6 +16,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import taobao.pojo.dto.SkuDetailDTO;
 import taobao.pojo.dto.SkuFileNameDTO;
+import taobao.pojo.result.TaobaoCompareSkuDetailResult;
+import taobao.pojo.type.TaobaoSkuDetailCompareResultType;
 import toolPack.ioHandle.FileUtilCustom;
 
 public class SkuDataHandler {
@@ -78,21 +80,26 @@ public class SkuDataHandler {
 	}
 
 	@SuppressWarnings({ "deprecation" })
-	public static String compareSkuDetail(String productId) {
+	public static TaobaoCompareSkuDetailResult compareSkuDetail(String productId) {
+		TaobaoCompareSkuDetailResult r = new TaobaoCompareSkuDetailResult();
 		List<SkuDetailDTO> oldDetailList = getSkuDetailList(productId, TaobaoOption.OLD_INFO);
 		String msg = null;
 		if (oldDetailList == null || oldDetailList.isEmpty()) {
 			// 旧文件不存在或内容为空，无法比对
 			msg = "Product ID: " + productId + " -> 旧 SKU 信息文件未找到或为空，跳过比对。";
+			r.setMessage(msg);
+			r.setType(TaobaoSkuDetailCompareResultType.NO_OLD_SKU);
 			System.out.println(msg);
-			return msg;
+			return r;
 		}
 
 		List<SkuDetailDTO> newDetailList = getSkuDetailList(productId, TaobaoOption.NEW_INFO);
 		if (newDetailList == null || newDetailList.size() < 1) {
 			msg = "Product ID: " + productId + " -> 新 SKU 信息文件未找到或为空，跳过比对。请查看是否下载失败";
+			r.setMessage(msg);
+			r.setType(TaobaoSkuDetailCompareResultType.NO_NEW_SKU);
 			System.out.println(msg);
-			return msg;
+			return r;
 		}
 
 		// 将旧 SKU 列表按 skuName 建立映射方便查找（用于后续检查新 SKU 是否存在于旧数据中）
@@ -181,10 +188,14 @@ public class SkuDataHandler {
 
 		// 如果检测到异常，发送该 Product ID 的汇总通知消息
 		if (hasAnomaly) {
-			return messageBuilder.toString();
+			r.setMessage(messageBuilder.toString());
+			r.setType(TaobaoSkuDetailCompareResultType.DIFFERENT_FOUND);
+			return r;
 		} else {
-			System.out.println("Product ID: " + productId + " -> 检查正常，无价格上涨、库存少于200或SKU消失情况。");
-			return null;
+			msg = "Product ID: " + productId + " -> 检查正常，无价格上涨、库存少于200或SKU消失情况。";
+			r.setMessage(msg);
+			r.setType(TaobaoSkuDetailCompareResultType.NORMAL);
+			return r;
 		}
 	}
 

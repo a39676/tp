@@ -19,8 +19,8 @@ public class TaobaoSkuNameBuilding {
 
 	private static List<String> list = new ArrayList<>();
 	private static int delay = 200;
-	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING;
-	private static boolean numberFlag = false;
+	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.BEAD_CREATING;
+	private static boolean numberFlag = true;
 	// 将文本封装成 StringSelection 对象
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();

@@ -27,6 +27,8 @@ import com.github.kwhat.jnativehook.NativeHookException;
 import com.github.kwhat.jnativehook.keyboard.NativeKeyAdapter;
 import com.github.kwhat.jnativehook.keyboard.NativeKeyEvent;
 
+import taobao.pojo.result.TaobaoCompareSkuDetailResult;
+import taobao.pojo.type.TaobaoSkuDetailCompareResultType;
 import toolPack.ioHandle.FileUtilCustom;
 
 @SuppressWarnings("deprecation")
@@ -36,7 +38,8 @@ public class ProductSourceChecking {
 	private static Clipboard clipboard = null;
 	private static Integer nextPageLoadingDelay = 3000;
 	private static Double randomDelayRate = 3D;
-	private static final Random random = new Random();// === 新增：用于控制暂停/继续的变量 ===
+	private static final int NEW_SKU_MAX_RETRY = 2;
+	private static final Random RANDOM = new Random();// === 新增：用于控制暂停/继续的变量 ===
 	private static volatile boolean isPaused = false;
 	private static boolean isCtrlPressed = false;
 	private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("Product ID:\\s*([A-Za-z0-9_-]+)");
@@ -148,50 +151,80 @@ public class ProductSourceChecking {
 	 * @_param baseDelay 基础延时（毫秒）
 	 */
 	private static void randomizedDelay(Robot robot, int baseDelay) {
-		int additionalDelay = (int) (baseDelay * random.nextDouble() * randomDelayRate);
+		int additionalDelay = (int) (baseDelay * RANDOM.nextDouble() * randomDelayRate);
 		int finalDelay = baseDelay + additionalDelay;
 		robot.delay(finalDelay);
 	}
 
 	private static void handleChecking(List<String> sourceIdList) {
-		// 2. 如果 randomFlag 为 true，则对 sourceIdList 进行随机打乱
 		if (TaobaoOption.randomFlag) {
-			Collections.shuffle(sourceIdList, random);
+			Collections.shuffle(sourceIdList, RANDOM);
 			System.out.println("已开启随机顺序执行模式 (randomFlag = true)");
 		}
 
 		clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-		// 将文本封装成 StringSelection 对象
 		StringSelection stringSelection = null;
 
-		String sourceIdStr = null;
-//		for (int i = 0; i < sourceIdList.size(); i++) {
 		for (int i = TaobaoOption.start; i < TaobaoOption.end && i < sourceIdList.size(); i++) {
 			checkPaused();
 
 			System.out.println("Index: " + (i + 1) + "/" + sourceIdList.size());
-			sourceIdStr = sourceIdList.get(i);
+			String sourceIdStr = sourceIdList.get(i);
 			System.out.println(sourceIdStr);
-			boolean flag = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
-			String msg = "";
-			if (!flag) {
-				msg = "productID: " + sourceIdStr + ", 已消失";
+
+			boolean downloaded = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
+			if (!downloaded) {
+				String msg = "productID: " + sourceIdStr + ", 已消失";
 				saveDetailFile(sourceIdStr, msg);
+				checkPaused();
+				randomizedDelay(robot, nextPageLoadingDelay);
 				continue;
 			}
 
-			checkPaused();
-			try {
-				// 等待下载
+			TaobaoCompareSkuDetailResult result = null;
+			TaobaoSkuDetailCompareResultType type = null;
+
+			// 首次 + 最多重试 2 次（共最多 3 次尝试）
+			for (int attempt = 0; attempt <= NEW_SKU_MAX_RETRY; attempt++) {
+				if (attempt > 0) {
+					checkPaused();
+					System.out.println("新 SKU 未找到，开始第 " + attempt + " 次重试（共最多 " + NEW_SKU_MAX_RETRY + " 次）: " + sourceIdStr);
+					boolean retryDownloaded = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
+					if (!retryDownloaded) {
+						System.out.println("第 " + attempt + " 次重试下载失败: " + sourceIdStr);
+						continue;
+					}
+				}
+
+				checkPaused();
 				robot.delay(3000);
-			} catch (Exception e) {
-				e.printStackTrace();
+				SkuDetailFileMoving.moveToOptionFile();
+				robot.delay(1000);
+
+				result = SkuDataHandler.compareSkuDetail(sourceIdStr);
+				type = (result != null) ? result.getType() : null;
+
+				// 只要不是 NO_NEW_SKU，说明已成功下载并进入有效比对流程，跳出重试循环
+				if (!TaobaoSkuDetailCompareResultType.NO_NEW_SKU.equals(type)) {
+					break;
+				}
 			}
-			SkuDetailFileMoving.moveToOptionFile();
-			robot.delay(1000);
-			msg = SkuDataHandler.compareSkuDetail(sourceIdStr);
-			if (msg != null) {
-				saveDetailFile(sourceIdStr, msg);
+
+			if (TaobaoSkuDetailCompareResultType.NO_NEW_SKU.equals(type) || type == null) {
+				// 重试 2 次后仍未找到新 SKU，写入含关键字的提示信息以便后续排查/重试
+				String failMsg = (result != null && result.getMessage() != null)
+						? result.getMessage()
+						: ("Product ID: " + sourceIdStr + " -> 新 SKU 信息文件未找到或为空，重试 " + NEW_SKU_MAX_RETRY + " 次后仍失败。");
+				saveDetailFile(sourceIdStr, failMsg);
+			} else {
+				// 成功下载并获取对比信息，删除对应的 txt 文件
+				deleteDetailFile(sourceIdStr);
+
+				// 若存在差异等非 NORMAL 结果，按需写入 result.getMessage()
+				if (!TaobaoSkuDetailCompareResultType.NORMAL.equals(type)) {
+					String detailMsg = (result.getMessage() != null) ? result.getMessage() : "";
+					saveDetailFile(sourceIdStr, detailMsg);
+				}
 			}
 
 			checkPaused();
@@ -264,6 +297,18 @@ public class ProductSourceChecking {
 			}
 		} catch (IOException e) {
 			System.err.println("读取文件失败: " + file + "，原因: " + e.getMessage());
+		}
+	}
+
+	private static void deleteDetailFile(String productId) {
+		Path txtPath = Paths.get(TaobaoOption.UPDATE_INFO.toString(), productId + ".txt");
+		try {
+			boolean deleted = Files.deleteIfExists(txtPath);
+			if (deleted) {
+				System.out.println("已删除对应记录文件: " + txtPath);
+			}
+		} catch (IOException e) {
+			System.err.println("删除记录文件失败: " + txtPath + "，原因: " + e.getMessage());
 		}
 	}
 }
