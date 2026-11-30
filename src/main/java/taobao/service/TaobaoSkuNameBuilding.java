@@ -19,16 +19,15 @@ public class TaobaoSkuNameBuilding {
 
 	private static List<String> list = new ArrayList<>();
 	private static int delay = 200;
-	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.BEAD_CREATING;
-	private static boolean numberFlag = true;
+	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING;
+	private static boolean numberFlag = false;
 	// 将文本封装成 StringSelection 对象
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 	private static Robot robot = null;
 
-	private static int mouseX = 0;
-	private static int mouseY = 0;
-	private static Point point = MouseInfo.getPointerInfo().getLocation();
+	private static Point lastMousePoint = null;
+//	private static Point point = MouseInfo.getPointerInfo().getLocation();
 	private static int startIndex = 0;
 
 	public static void main(String[] args) throws InterruptedException {
@@ -51,6 +50,9 @@ public class TaobaoSkuNameBuilding {
 				}
 			}
 		}
+
+		System.out.println(removeCommonAffixOrSubstring(list));
+
 		for (int i = 0; i < list.size(); i++) {
 			String line = list.get(i);
 			if (!line.contains("#") && numberFlag) {
@@ -62,27 +64,29 @@ public class TaobaoSkuNameBuilding {
 	}
 
 	private static boolean hadMove() {
-		boolean flag = (point.x == mouseX) && (point.y == mouseY);
-		updateMouseLocation(point.x, point.y);
-		return !flag;
-	}
-
-	private static void updateMouseLocation(int x, int y) {
-		mouseX = x;
-		mouseY = y;
+		Point currentPoint = MouseInfo.getPointerInfo().getLocation();
+		if (lastMousePoint == null) {
+			lastMousePoint = currentPoint;
+			return false;
+		}
+		boolean moved = !currentPoint.equals(lastMousePoint);
+		if (moved) {
+			lastMousePoint = currentPoint;
+		}
+		return moved;
 	}
 
 	private static void copying() throws InterruptedException {
 		try {
 			// 创建 Robot 实例
 			robot = new Robot();
-			point = MouseInfo.getPointerInfo().getLocation();
-			updateMouseLocation(point.x, point.y);
 			System.out.println("脚本已启动，等待 3 秒以便你切换到目标窗口...");
 			robot.delay(3000); // 延迟 3 秒，留出时间让你把光标放到输入框
 
+			// 3秒倒计时结束后，把当前位置设为基准点
+			lastMousePoint = MouseInfo.getPointerInfo().getLocation();
+
 			for (int i = startIndex; i < list.size(); i++) {
-				point = MouseInfo.getPointerInfo().getLocation();
 				if (hadMove()) {
 					System.out.println("Had moved, return");
 					return;
@@ -163,7 +167,7 @@ public class TaobaoSkuNameBuilding {
 		robot.delay(delay);
 
 		// 第一个SKU要多按一次tab
-		if (index == 0) {
+		if (index == startIndex) {
 			robot.keyPress(KeyEvent.VK_TAB); // 按下 TAB 键
 			robot.keyRelease(KeyEvent.VK_TAB); // 释放 TAB 键
 			robot.delay(delay);
@@ -191,5 +195,123 @@ public class TaobaoSkuNameBuilding {
 		robot.keyRelease(KeyEvent.VK_SHIFT);// 释放 SHIFT 键
 		robot.delay(delay);
 
+	}
+
+	private static String removeCommonAffixOrSubstring(List<String> items) {
+		if (items == null || items.isEmpty()) {
+			return "";
+		}
+		if (items.size() == 1) {
+			return items.get(0);
+		}
+
+		// 1. 计算所有元素的最长公共前缀（LCP）
+		String prefix = items.get(0);
+		for (int i = 1; i < items.size(); i++) {
+			prefix = commonPrefix(prefix, items.get(i));
+			if (prefix.isEmpty()) {
+				break;
+			}
+		}
+
+		// 2. 在去掉前缀后的剩余部分中，计算最长公共后缀（LCSuffix）
+		List<String> withoutPrefix = new ArrayList<>(items.size());
+		for (String s : items) {
+			withoutPrefix.add(s.substring(prefix.length()));
+		}
+
+		String suffix = withoutPrefix.get(0);
+		for (int i = 1; i < withoutPrefix.size(); i++) {
+			suffix = commonSuffix(suffix, withoutPrefix.get(i));
+			if (suffix.isEmpty()) {
+				break;
+			}
+		}
+
+		// 如果存在公共前缀或公共后缀，则去除它们（保留至少 1 个字符避免全空）
+		if (!prefix.isEmpty() || !suffix.isEmpty()) {
+			boolean allWouldBeEmpty = true;
+			for (String rem : withoutPrefix) {
+				int end = rem.length() - suffix.length();
+				if (end > 0) {
+					allWouldBeEmpty = false;
+					break;
+				}
+			}
+			if (!allWouldBeEmpty) {
+				for (int i = 0; i < items.size(); i++) {
+					String rem = withoutPrefix.get(i);
+					int end = Math.max(0, rem.length() - suffix.length());
+					items.set(i, rem.substring(0, end));
+				}
+				return "已去除公共前后缀 -> 前缀: \"" + prefix + "\", 后缀: \"" + suffix + "\"";
+			}
+		}
+
+		// 3. 若无明显公共前后缀，尝试查找所有元素共有的最长连续子串并移除首次出现位置
+		String commonSub = longestCommonSubstring(items);
+		if (!commonSub.isEmpty()) {
+			boolean anyNonEmptyAfterRemove = false;
+			List<String> replaced = new ArrayList<>(items.size());
+			for (String s : items) {
+				String next = s.replaceFirst(java.util.regex.Pattern.quote(commonSub), "");
+				if (!next.trim().isEmpty()) {
+					anyNonEmptyAfterRemove = true;
+				}
+				replaced.add(next);
+			}
+			if (anyNonEmptyAfterRemove) {
+				for (int i = 0; i < items.size(); i++) {
+					items.set(i, replaced.get(i));
+				}
+				return "已去除公共子串 -> \"" + commonSub + "\"";
+			}
+		}
+
+		return "未找到可安全移除的共有重复字符";
+	}
+
+	private static String commonPrefix(String a, String b) {
+		int len = Math.min(a.length(), b.length());
+		int i = 0;
+		while (i < len && a.charAt(i) == b.charAt(i)) {
+			i++;
+		}
+		return a.substring(0, i);
+	}
+
+	private static String commonSuffix(String a, String b) {
+		int lenA = a.length();
+		int lenB = b.length();
+		int minLen = Math.min(lenA, lenB);
+		int i = 0;
+		while (i < minLen && a.charAt(lenA - 1 - i) == b.charAt(lenB - 1 - i)) {
+			i++;
+		}
+		return a.substring(lenA - i);
+	}
+
+	private static String longestCommonSubstring(List<String> items) {
+		String base = items.get(0);
+		String best = "";
+		for (int start = 0; start < base.length(); start++) {
+			for (int end = start + 1; end <= base.length(); end++) {
+				String sub = base.substring(start, end);
+				if (sub.length() <= best.length()) {
+					continue;
+				}
+				boolean inAll = true;
+				for (int i = 1; i < items.size(); i++) {
+					if (!items.get(i).contains(sub)) {
+						inAll = false;
+						break;
+					}
+				}
+				if (inAll) {
+					best = sub;
+				}
+			}
+		}
+		return best;
 	}
 }
