@@ -25,10 +25,9 @@ public class TaobaoSkuNameBuilding {
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 	private static Robot robot = null;
-
 	private static Point lastMousePoint = null;
-//	private static Point point = MouseInfo.getPointerInfo().getLocation();
 	private static int startIndex = 0;
+	private static String customSuffix = " 5个";
 
 	public static void main(String[] args) throws InterruptedException {
 		getLines();
@@ -58,7 +57,7 @@ public class TaobaoSkuNameBuilding {
 			if (!line.contains("#") && numberFlag) {
 				line = i + "# " + line;
 			}
-			list.set(i, line);
+			list.set(i, line + customSuffix);
 		}
 		System.out.println(list);
 	}
