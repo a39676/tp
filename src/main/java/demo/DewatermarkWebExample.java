@@ -25,7 +25,7 @@ import javax.imageio.ImageIO;
 
 public class DewatermarkWebExample {
 
-	private static String inputFolderStr = "C:/Users/daven/tmp/超优国产1.5mm透明米珠玻璃米珠手工diy串珠散珠手链项链饰品配件";
+	private static String inputFolderStr = System.getProperty("user.home") + "/tmp/超优国产1.5mm透明米珠玻璃米珠手工diy串珠散珠手链项链饰品配件";
 	private static String outputFolderStr = inputFolderStr + "/output";
 	private static String url = "https://api.dewatermark.ai/api/object_removal/v5/erase_watermark";
 	private static String boundary = "----geckoformboundary" + UUID.randomUUID().toString().replace("-", "");
