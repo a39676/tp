@@ -21,13 +21,13 @@ public class TaobaoSkuNameBuilding {
 	private static int delay = 200;
 	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING;
 	private static boolean numberFlag = false;
+	private static String customSuffix = " 5个";
 	// 将文本封装成 StringSelection 对象
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 	private static Robot robot = null;
 	private static Point lastMousePoint = null;
 	private static int startIndex = 0;
-	private static String customSuffix = " 5个";
 
 	public static void main(String[] args) throws InterruptedException {
 		getLines();
@@ -48,6 +48,10 @@ public class TaobaoSkuNameBuilding {
 					list.add(line);
 				}
 			}
+		}
+
+		if (TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING.equals(workType)) {
+			list.add("一套" + list.size() + "个");
 		}
 
 		System.out.println(removeCommonAffixOrSubstring(list));
