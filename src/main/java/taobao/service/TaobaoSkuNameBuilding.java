@@ -20,8 +20,10 @@ public class TaobaoSkuNameBuilding {
 	private static List<String> list = new ArrayList<>();
 	private static int delay = 200;
 	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING;
-	private static boolean numberFlag = false;
-	private static String customSuffix = " 5个";
+	private static Boolean numberFlag = null;
+	private static Boolean replaceDuplicateFlag = null;
+	// 添加统一后缀
+	private static String customSuffix = null;
 	// 将文本封装成 StringSelection 对象
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
@@ -30,8 +32,34 @@ public class TaobaoSkuNameBuilding {
 	private static int startIndex = 0;
 
 	public static void main(String[] args) throws InterruptedException {
+		baseSetting();
 		getLines();
 		copying();
+	}
+
+	private static void baseSetting() {
+		if (TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING.equals(workType)) {
+			if (numberFlag == null) {
+				numberFlag = false;
+			}
+			if (replaceDuplicateFlag == null) {
+				replaceDuplicateFlag = true;
+			}
+			if (customSuffix == null) {
+				customSuffix = " 5个";
+			}
+		} else if (TaobaoSkuNameBuildingType.BEAD_CREATING.equals(workType)
+				|| TaobaoSkuNameBuildingType.BEAD_EDITING.equals(workType)) {
+			if (numberFlag == null) {
+				numberFlag = true;
+			}
+			if (replaceDuplicateFlag == null) {
+				replaceDuplicateFlag = true;
+			}
+			if (customSuffix == null) {
+				customSuffix = "";
+			}
+		}
 	}
 
 	private static void getLines() {
@@ -50,11 +78,9 @@ public class TaobaoSkuNameBuilding {
 			}
 		}
 
-		if (TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING.equals(workType)) {
-			list.add("一套" + list.size() + "个");
+		if (replaceDuplicateFlag) {
+			System.out.println(removeCommonAffixOrSubstring(list));
 		}
-
-		System.out.println(removeCommonAffixOrSubstring(list));
 
 		for (int i = 0; i < list.size(); i++) {
 			String line = list.get(i);
@@ -103,7 +129,10 @@ public class TaobaoSkuNameBuilding {
 				} else if (workType == TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING) {
 					creamGluedMode(list.get(i), i);
 				}
+			}
 
+			if (workType == TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING) {
+				creamGluedMode("一套" + list.size() + "个", list.size() + 1);
 			}
 
 			System.out.println("操作完成！");
