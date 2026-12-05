@@ -29,6 +29,7 @@ import com.github.kwhat.jnativehook.keyboard.NativeKeyEvent;
 
 import taobao.pojo.result.TaobaoCompareSkuDetailResult;
 import taobao.pojo.type.TaobaoSkuDetailCompareResultType;
+import taobao.service.old.FindChrome;
 import toolPack.ioHandle.FileUtilCustom;
 
 @SuppressWarnings("deprecation")
@@ -167,6 +168,12 @@ public class ProductSourceChecking {
 
 		for (int i = TaobaoOption.start; i < TaobaoOption.end && i < sourceIdList.size(); i++) {
 			checkPaused();
+			
+			try {
+				FindChrome.findAndMax();
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
 
 			System.out.println("Index: " + (i + 1) + "/" + sourceIdList.size());
 			String sourceIdStr = sourceIdList.get(i);

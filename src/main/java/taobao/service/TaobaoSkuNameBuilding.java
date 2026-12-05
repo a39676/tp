@@ -19,7 +19,7 @@ public class TaobaoSkuNameBuilding {
 
 	private static List<String> list = new ArrayList<>();
 	private static int delay = 200;
-	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.BEAD_CREATING;
+	private static TaobaoSkuNameBuildingType workType = TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING;
 	private static Boolean numberFlag = null;
 	private static Boolean replaceDuplicateFlag = null;
 	// 添加统一后缀
