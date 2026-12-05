@@ -171,6 +171,7 @@ public class ProductSourceChecking {
 			
 			try {
 				FindChrome.findAndMax();
+				robot.delay(300);
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
