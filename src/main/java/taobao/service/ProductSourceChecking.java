@@ -40,7 +40,14 @@ public class ProductSourceChecking {
 	private static Integer nextPageLoadingDelay = 3000;
 	private static Double randomDelayRate = 3D;
 	private static final int NEW_SKU_MAX_RETRY = 2;
-	private static final Random RANDOM = new Random();// === 新增：用于控制暂停/继续的变量 ===
+
+	// === 新增：分批查询与批次间隔配置（20~30个/批，间隔30~60分钟） ===
+	private static final int MIN_BATCH_SIZE = 20;
+	private static final int MAX_BATCH_SIZE = 30;
+	private static final int MIN_BATCH_INTERVAL_MINUTES = 30;
+	private static final int MAX_BATCH_INTERVAL_MINUTES = 60;
+
+	private static final Random RANDOM = new Random();
 	private static volatile boolean isPaused = false;
 	private static boolean isCtrlPressed = false;
 	private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("Product ID:\\s*([A-Za-z0-9_-]+)");
@@ -60,13 +67,13 @@ public class ProductSourceChecking {
 		System.out.println("【提示】运行过程中随时可以按 [Ctrl + F8] 暂停或继续任务。");
 		robot.delay(3000); // 延迟 3 秒，留出时间让你把光标放到输入框
 
-		List<String> sourceIdList = null;
-		sourceIdList = SourceIdList.getIdList();
-		handleChecking(sourceIdList);
+		List<String> sourceIdList = SourceIdList.getIdList();
+		handleCheckingInBatches(sourceIdList, true);
 
 		sourceIdList = getFailedCaseSourceIdList();
-		if (sourceIdList != null && sourceIdList.size() > 0) {
-			handleChecking(sourceIdList);
+		if (sourceIdList != null && !sourceIdList.isEmpty()) {
+			System.out.println("开始处理失败重试队列，同样按 20~30 个/批、间隔 30~60 分钟执行...");
+			handleCheckingInBatches(sourceIdList, false);
 		}
 
 		RobotScript.openNewTab(robot);
@@ -99,7 +106,7 @@ public class ProductSourceChecking {
 		GlobalScreen.addNativeKeyListener(new NativeKeyAdapter() {
 			@Override
 			public void nativeKeyPressed(NativeKeyEvent e) {
-				if (e.getKeyCode() == NativeKeyEvent.VC_CONTROL || e.getKeyCode() == NativeKeyEvent.VC_CONTROL) {
+				if (e.getKeyCode() == NativeKeyEvent.VC_CONTROL) {
 					isCtrlPressed = true;
 				}
 				// 检测 Ctrl + F8
@@ -115,7 +122,7 @@ public class ProductSourceChecking {
 
 			@Override
 			public void nativeKeyReleased(NativeKeyEvent e) {
-				if (e.getKeyCode() == NativeKeyEvent.VC_CONTROL || e.getKeyCode() == NativeKeyEvent.VC_CONTROL) {
+				if (e.getKeyCode() == NativeKeyEvent.VC_CONTROL) {
 					isCtrlPressed = false;
 				}
 			}
@@ -148,8 +155,8 @@ public class ProductSourceChecking {
 
 	/**
 	 * 带有随机浮动的延时方法
-	 * 
-	 * @_param baseDelay 基础延时（毫秒）
+	 *
+	 * @param baseDelay 基础延时（毫秒）
 	 */
 	private static void randomizedDelay(Robot robot, int baseDelay) {
 		int additionalDelay = (int) (baseDelay * RANDOM.nextDouble() * randomDelayRate);
@@ -157,18 +164,115 @@ public class ProductSourceChecking {
 		robot.delay(finalDelay);
 	}
 
-	private static void handleChecking(List<String> sourceIdList) {
-		if (TaobaoOption.randomFlag) {
-			Collections.shuffle(sourceIdList, RANDOM);
-			System.out.println("已开启随机顺序执行模式 (randomFlag = true)");
+	/**
+	 * 分批执行查询：每批随机抽取 20~30 个 Product ID，批次之间随机间隔 30~60 分钟
+	 *
+	 * @param sourceIdList 原始 ID 列表
+	 * @param applyRange   是否应用 TaobaoOption.start / TaobaoOption.end 范围截取
+	 */
+	private static void handleCheckingInBatches(List<String> sourceIdList, boolean applyRange) {
+		if (sourceIdList == null || sourceIdList.isEmpty()) {
+			System.out.println("待查询 Product ID 列表为空，跳过分批执行。");
+			return;
 		}
 
+		List<String> candidates = new ArrayList<>();
+		if (applyRange) {
+			int startIdx = Math.max(0, TaobaoOption.start);
+			int endIdx = Math.min(TaobaoOption.end, sourceIdList.size());
+			if (startIdx >= endIdx) {
+				System.out.println("无效的起止区间 [start=" + TaobaoOption.start + ", end=" + TaobaoOption.end + "]，跳过执行。");
+				return;
+			}
+			candidates.addAll(sourceIdList.subList(startIdx, endIdx));
+		} else {
+			candidates.addAll(sourceIdList);
+		}
+
+		if (TaobaoOption.randomFlag) {
+			Collections.shuffle(candidates, RANDOM);
+			System.out.println("已开启随机顺序模式 (randomFlag = true)");
+		}
+
+		// 维护待执行池，每次随机挑出 20~30 个作为一个批次
+		List<String> remainingPool = new ArrayList<>(candidates);
+		int totalCount = remainingPool.size();
+		int processedCount = 0;
+		int batchNumber = 0;
+
+		while (!remainingPool.isEmpty()) {
+			checkPaused();
+			batchNumber++;
+
+			int desiredBatchSize = MIN_BATCH_SIZE + RANDOM.nextInt(MAX_BATCH_SIZE - MIN_BATCH_SIZE + 1);
+			int actualBatchSize = Math.min(desiredBatchSize, remainingPool.size());
+
+			List<String> currentBatch = new ArrayList<>(actualBatchSize);
+			for (int k = 0; k < actualBatchSize; k++) {
+				int randomIdx = RANDOM.nextInt(remainingPool.size());
+				currentBatch.add(remainingPool.remove(randomIdx));
+			}
+
+			System.out.printf("========== 第 %d 批开始：本批随机抽取 %d 个（总进度：%d/%d，剩余：%d） ==========%n",
+					batchNumber, currentBatch.size(), processedCount, totalCount, remainingPool.size());
+
+			handleSingleBatch(currentBatch, processedCount, totalCount);
+			processedCount += currentBatch.size();
+
+			System.out.printf("========== 第 %d 批完成（累计已完成：%d/%d，剩余：%d） ==========%n",
+					batchNumber, processedCount, totalCount, remainingPool.size());
+
+			// 若还有剩余批次，则休眠 30 ~ 60 分钟
+			if (!remainingPool.isEmpty()) {
+				int waitMinutes = MIN_BATCH_INTERVAL_MINUTES
+						+ RANDOM.nextInt(MAX_BATCH_INTERVAL_MINUTES - MIN_BATCH_INTERVAL_MINUTES + 1);
+				long waitMillis = waitMinutes * 60L * 1000L;
+				System.out.printf("批次间隔休眠 %d 分钟（约 %d 秒），期间可随时按 [Ctrl + F8] 暂停/继续...%n",
+						waitMinutes, waitMillis / 1000L);
+				sleepBetweenBatches(waitMillis);
+			}
+		}
+	}
+
+	/**
+	 * 分段休眠批次间隔，支持随时响应暂停和中断
+	 */
+	private static void sleepBetweenBatches(long totalMillis) {
+		long elapsed = 0L;
+		long step = 1000L;
+		long lastLogMillis = 0L;
+
+		while (elapsed < totalMillis) {
+			checkPaused();
+			long sleepChunk = Math.min(step, totalMillis - elapsed);
+			try {
+				Thread.sleep(sleepChunk);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				System.out.println("批次间隔等待被中断。");
+				break;
+			}
+			elapsed += sleepChunk;
+
+			// 每 5 分钟输出一次剩余等待时间，方便观察进度
+			if (elapsed - lastLogMillis >= 5L * 60L * 1000L && elapsed < totalMillis) {
+				lastLogMillis = elapsed;
+				long remainMinutes = (totalMillis - elapsed + 59_999L) / 60_000L;
+				System.out.println("批次间隔等待中，剩余约 " + remainMinutes + " 分钟...");
+			}
+		}
+	}
+
+	/**
+	 * 执行单个批次的查询逻辑
+	 */
+	private static void handleSingleBatch(List<String> batchIds, int baseProcessedCount, int totalCount) {
 		clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 		StringSelection stringSelection = null;
 
-		for (int i = TaobaoOption.start; i < TaobaoOption.end && i < sourceIdList.size(); i++) {
+		for (int i = 0; i < batchIds.size(); i++) {
 			checkPaused();
-			
+
 			try {
 				FindChrome.findAndMax();
 				robot.delay(300);
@@ -176,8 +280,9 @@ public class ProductSourceChecking {
 				e.printStackTrace();
 			}
 
-			System.out.println("Index: " + (i + 1) + "/" + sourceIdList.size());
-			String sourceIdStr = sourceIdList.get(i);
+			int overallIndex = baseProcessedCount + i + 1;
+			System.out.println("Batch Item: " + (i + 1) + "/" + batchIds.size() + " | Overall: " + overallIndex + "/" + totalCount);
+			String sourceIdStr = batchIds.get(i);
 			System.out.println(sourceIdStr);
 
 			boolean downloaded = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
@@ -243,7 +348,6 @@ public class ProductSourceChecking {
 	private static List<String> getFailedCaseSourceIdList() {
 		Path dirPath = Paths.get(TaobaoOption.UPDATE_INFO.toString()); // 例如: Paths.get("D:/logs/products")
 		List<String> productIds = new ArrayList<>();
-		;
 		try {
 			productIds = extractProductIds(dirPath, false, true);
 		} catch (IOException e) {
