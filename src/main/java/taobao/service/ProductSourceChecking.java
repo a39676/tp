@@ -4,6 +4,7 @@ import java.awt.Robot;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +47,9 @@ public class ProductSourceChecking {
 	private static final int MAX_BATCH_SIZE = 30;
 	private static final int MIN_BATCH_INTERVAL_MINUTES = 30;
 	private static final int MAX_BATCH_INTERVAL_MINUTES = 60;
+	
+	private static final int CLOSE_TAB_REPEAT_COUNT = 10;
+	private static final int CLOSE_TAB_INTERVAL_MS = 180;
 
 	private static final Random RANDOM = new Random();
 	private static volatile boolean isPaused = false;
@@ -221,6 +225,8 @@ public class ProductSourceChecking {
 
 			System.out.printf("========== 第 %d 批完成（累计已完成：%d/%d，剩余：%d） ==========%n",
 					batchNumber, processedCount, totalCount, remainingPool.size());
+			
+			closeChromeTabsWithCtrlW(robot, CLOSE_TAB_REPEAT_COUNT);
 
 			// 若还有剩余批次，则休眠 30 ~ 60 分钟
 			if (!remainingPool.isEmpty()) {
@@ -421,6 +427,32 @@ public class ProductSourceChecking {
 			}
 		} catch (IOException e) {
 			System.err.println("删除记录文件失败: " + txtPath + "，原因: " + e.getMessage());
+		}
+	}
+
+	/**
+	 * 激活 Chrome 窗口后，连按指定次数 Ctrl + W 关闭标签页
+	 */
+	private static void closeChromeTabsWithCtrlW(Robot robot, int times) {
+		if (robot == null || times <= 0) {
+			return;
+		}
+
+		try {
+			FindChrome.findAndMax();
+			robot.delay(300);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+
+		for (int i = 0; i < times; i++) {
+			checkPaused();
+			robot.keyPress(KeyEvent.VK_CONTROL);
+			robot.keyPress(KeyEvent.VK_W);
+			robot.delay(40);
+			robot.keyRelease(KeyEvent.VK_W);
+			robot.keyRelease(KeyEvent.VK_CONTROL);
+			robot.delay(CLOSE_TAB_INTERVAL_MS);
 		}
 	}
 }
