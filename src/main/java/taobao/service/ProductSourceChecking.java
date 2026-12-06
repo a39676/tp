@@ -42,11 +42,11 @@ public class ProductSourceChecking {
 	private static Double randomDelayRate = 3D;
 	private static final int NEW_SKU_MAX_RETRY = 2;
 
-	// === 新增：分批查询与批次间隔配置（20~30个/批，间隔30~60分钟） ===
-	private static final int MIN_BATCH_SIZE = 20;
-	private static final int MAX_BATCH_SIZE = 30;
-	private static final int MIN_BATCH_INTERVAL_MINUTES = 30;
-	private static final int MAX_BATCH_INTERVAL_MINUTES = 60;
+	// === 新增：分批查询与批次间隔配置（5~15个/批，间隔5~10分钟） ===
+	private static final int MIN_BATCH_SIZE = 5;
+	private static final int MAX_BATCH_SIZE = 15;
+	private static final int MIN_BATCH_INTERVAL_MINUTES = 5;
+	private static final int MAX_BATCH_INTERVAL_MINUTES = 10;
 	
 	private static final int CLOSE_TAB_REPEAT_COUNT = 10;
 	private static final int CLOSE_TAB_INTERVAL_MS = 180;
