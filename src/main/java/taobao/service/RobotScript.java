@@ -38,42 +38,18 @@ public class RobotScript {
 
 	public static CommonResult downloadSkuDetailFile(Robot robot, Clipboard clipboard, StringSelection stringSelection,
 			String sourceIdStr) {
-		clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-		String targetUrl = "https://detail.1688.com/offer/" + sourceIdStr + ".html";
 
-//		到地址栏
-		robot.keyPress(KeyEvent.VK_CONTROL);
-		robot.keyPress(KeyEvent.VK_L);
-		randomizedDelay(robot, normalDelay);
-		robot.keyRelease(KeyEvent.VK_L);
-		robot.keyRelease(KeyEvent.VK_CONTROL);
-		randomizedDelay(robot, normalDelay);
-
-		// 更新 URL 到剪贴板
-		stringSelection = new StringSelection(targetUrl);
-		clipboard.setContents(stringSelection, null);
-
-		// ctrl + a v
-		robot.keyPress(KeyEvent.VK_CONTROL);
-		robot.keyPress(KeyEvent.VK_A);
-		randomizedDelay(robot, normalDelay);
-		robot.keyRelease(KeyEvent.VK_A);
-		robot.keyRelease(KeyEvent.VK_CONTROL);
-		randomizedDelay(robot, normalDelay);
-		robot.keyPress(KeyEvent.VK_CONTROL);
-		robot.keyPress(KeyEvent.VK_V);
-		randomizedDelay(robot, normalDelay);
-		robot.keyRelease(KeyEvent.VK_V);
-		robot.keyRelease(KeyEvent.VK_CONTROL);
-		randomizedDelay(robot, normalDelay);
-		// enter
-		robot.keyPress(KeyEvent.VK_ENTER);
-		robot.keyRelease(KeyEvent.VK_ENTER);
-		randomizedDelay(robot, pageLoadingDelay); // 等待页面加载
+		visitNewUrl(robot, clipboard, stringSelection, sourceIdStr);
 
 		CommonResult urlMatchResult = urlNotChange(robot, sourceIdStr);
 		if (urlMatchResult.isFail()) {
-			return urlMatchResult;
+			// 再次尝试访问
+			visitNewUrl(robot, clipboard, stringSelection, sourceIdStr);
+			// 再次确认URL是否跳转
+			urlMatchResult = urlNotChange(robot, sourceIdStr);
+			if (urlMatchResult.isFail()) {
+				return urlMatchResult;
+			}
 		}
 
 		// 鼠标移动到 "复制SKU"
@@ -137,6 +113,42 @@ public class RobotScript {
 		CommonResult r = new CommonResult();
 		r.setIsSuccess();
 		return r;
+	}
+
+	private static void visitNewUrl(Robot robot, Clipboard clipboard, StringSelection stringSelection,
+			String sourceIdStr) {
+		clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+		String targetUrl = "https://detail.1688.com/offer/" + sourceIdStr + ".html";
+
+//		到地址栏
+		robot.keyPress(KeyEvent.VK_CONTROL);
+		robot.keyPress(KeyEvent.VK_L);
+		randomizedDelay(robot, normalDelay);
+		robot.keyRelease(KeyEvent.VK_L);
+		robot.keyRelease(KeyEvent.VK_CONTROL);
+		randomizedDelay(robot, normalDelay);
+
+		// 更新 URL 到剪贴板
+		stringSelection = new StringSelection(targetUrl);
+		clipboard.setContents(stringSelection, null);
+
+		// ctrl + a v
+		robot.keyPress(KeyEvent.VK_CONTROL);
+		robot.keyPress(KeyEvent.VK_A);
+		randomizedDelay(robot, normalDelay);
+		robot.keyRelease(KeyEvent.VK_A);
+		robot.keyRelease(KeyEvent.VK_CONTROL);
+		randomizedDelay(robot, normalDelay);
+		robot.keyPress(KeyEvent.VK_CONTROL);
+		robot.keyPress(KeyEvent.VK_V);
+		randomizedDelay(robot, normalDelay);
+		robot.keyRelease(KeyEvent.VK_V);
+		robot.keyRelease(KeyEvent.VK_CONTROL);
+		randomizedDelay(robot, normalDelay);
+		// enter
+		robot.keyPress(KeyEvent.VK_ENTER);
+		robot.keyRelease(KeyEvent.VK_ENTER);
+		randomizedDelay(robot, pageLoadingDelay); // 等待页面加载
 	}
 
 	private static void scrollToEnd(Robot robot) {
