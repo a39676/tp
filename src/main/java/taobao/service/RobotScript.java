@@ -141,7 +141,7 @@ public class RobotScript {
 		}
 	}
 
-	private static boolean urlNotChange(Robot robot, String targetUrl) {
+	private static boolean urlNotChange(Robot robot, String sourceIdStr) {
 //		到地址栏
 		robot.keyPress(KeyEvent.VK_CONTROL);
 		robot.keyPress(KeyEvent.VK_L);
@@ -172,7 +172,7 @@ public class RobotScript {
 			try {
 				// 4. 提取字符串内容
 				String urlInAddress = String.valueOf(contents.getTransferData(DataFlavor.stringFlavor));
-				return targetUrl.equals(urlInAddress);
+				return urlInAddress != null && urlInAddress.contains(urlInAddress);
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
