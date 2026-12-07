@@ -28,6 +28,7 @@ import com.github.kwhat.jnativehook.NativeHookException;
 import com.github.kwhat.jnativehook.keyboard.NativeKeyAdapter;
 import com.github.kwhat.jnativehook.keyboard.NativeKeyEvent;
 
+import auxiliaryCommon.pojo.result.CommonResult;
 import taobao.pojo.result.TaobaoCompareSkuDetailResult;
 import taobao.pojo.type.TaobaoSkuDetailCompareResultType;
 import taobao.service.old.FindChrome;
@@ -47,7 +48,7 @@ public class ProductSourceChecking {
 	private static final int MAX_BATCH_SIZE = 15;
 	private static final int MIN_BATCH_INTERVAL_MINUTES = 5;
 	private static final int MAX_BATCH_INTERVAL_MINUTES = 10;
-	
+
 	private static final int CLOSE_TAB_REPEAT_COUNT = 10;
 	private static final int CLOSE_TAB_INTERVAL_MS = 180;
 
@@ -217,15 +218,15 @@ public class ProductSourceChecking {
 				currentBatch.add(remainingPool.remove(randomIdx));
 			}
 
-			System.out.printf("========== 第 %d 批开始：本批随机抽取 %d 个（总进度：%d/%d，剩余：%d） ==========%n",
-					batchNumber, currentBatch.size(), processedCount, totalCount, remainingPool.size());
+			System.out.printf("========== 第 %d 批开始：本批随机抽取 %d 个（总进度：%d/%d，剩余：%d） ==========%n", batchNumber,
+					currentBatch.size(), processedCount, totalCount, remainingPool.size());
 
 			handleSingleBatch(currentBatch, processedCount, totalCount);
 			processedCount += currentBatch.size();
 
-			System.out.printf("========== 第 %d 批完成（累计已完成：%d/%d，剩余：%d） ==========%n",
-					batchNumber, processedCount, totalCount, remainingPool.size());
-			
+			System.out.printf("========== 第 %d 批完成（累计已完成：%d/%d，剩余：%d） ==========%n", batchNumber, processedCount,
+					totalCount, remainingPool.size());
+
 			closeChromeTabsWithCtrlW(robot, CLOSE_TAB_REPEAT_COUNT);
 
 			// 若还有剩余批次，则休眠 30 ~ 60 分钟
@@ -233,8 +234,8 @@ public class ProductSourceChecking {
 				int waitMinutes = MIN_BATCH_INTERVAL_MINUTES
 						+ RANDOM.nextInt(MAX_BATCH_INTERVAL_MINUTES - MIN_BATCH_INTERVAL_MINUTES + 1);
 				long waitMillis = waitMinutes * 60L * 1000L;
-				System.out.printf("批次间隔休眠 %d 分钟（约 %d 秒），期间可随时按 [Ctrl + F8] 暂停/继续...%n",
-						waitMinutes, waitMillis / 1000L);
+				System.out.printf("批次间隔休眠 %d 分钟（约 %d 秒），期间可随时按 [Ctrl + F8] 暂停/继续...%n", waitMinutes,
+						waitMillis / 1000L);
 				sleepBetweenBatches(waitMillis);
 			}
 		}
@@ -287,13 +288,15 @@ public class ProductSourceChecking {
 			}
 
 			int overallIndex = baseProcessedCount + i + 1;
-			System.out.println("Batch Item: " + (i + 1) + "/" + batchIds.size() + " | Overall: " + overallIndex + "/" + totalCount);
+			System.out.println("Batch Item: " + (i + 1) + "/" + batchIds.size() + " | Overall: " + overallIndex + "/"
+					+ totalCount);
 			String sourceIdStr = batchIds.get(i);
 			System.out.println(sourceIdStr);
 
-			boolean downloaded = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
-			if (!downloaded) {
-				String msg = "productID: " + sourceIdStr + ", 已消失";
+			CommonResult downloadedResult = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection,
+					sourceIdStr);
+			if (downloadedResult.isFail()) {
+				String msg = "productID: " + downloadedResult.getMessage();
 				saveDetailFile(sourceIdStr, msg);
 				checkPaused();
 				randomizedDelay(robot, nextPageLoadingDelay);
@@ -307,9 +310,11 @@ public class ProductSourceChecking {
 			for (int attempt = 0; attempt <= NEW_SKU_MAX_RETRY; attempt++) {
 				if (attempt > 0) {
 					checkPaused();
-					System.out.println("新 SKU 未找到，开始第 " + attempt + " 次重试（共最多 " + NEW_SKU_MAX_RETRY + " 次）: " + sourceIdStr);
-					boolean retryDownloaded = RobotScript.downloadSkuDetailFile(robot, clipboard, stringSelection, sourceIdStr);
-					if (!retryDownloaded) {
+					System.out.println(
+							"新 SKU 未找到，开始第 " + attempt + " 次重试（共最多 " + NEW_SKU_MAX_RETRY + " 次）: " + sourceIdStr);
+					CommonResult retryDownloadedResult = RobotScript.downloadSkuDetailFile(robot, clipboard,
+							stringSelection, sourceIdStr);
+					if (retryDownloadedResult.isFail()) {
 						System.out.println("第 " + attempt + " 次重试下载失败: " + sourceIdStr);
 						continue;
 					}
@@ -331,8 +336,7 @@ public class ProductSourceChecking {
 
 			if (TaobaoSkuDetailCompareResultType.NO_NEW_SKU.equals(type) || type == null) {
 				// 重试 2 次后仍未找到新 SKU，写入含关键字的提示信息以便后续排查/重试
-				String failMsg = (result != null && result.getMessage() != null)
-						? result.getMessage()
+				String failMsg = (result != null && result.getMessage() != null) ? result.getMessage()
 						: ("Product ID: " + sourceIdStr + " -> 新 SKU 信息文件未找到或为空，重试 " + NEW_SKU_MAX_RETRY + " 次后仍失败。");
 				saveDetailFile(sourceIdStr, failMsg);
 			} else {

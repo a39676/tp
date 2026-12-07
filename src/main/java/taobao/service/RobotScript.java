@@ -10,6 +10,8 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.Random;
 
+import auxiliaryCommon.pojo.result.CommonResult;
+
 public class RobotScript {
 
 	private static Integer normalDelay = 500;
@@ -34,7 +36,7 @@ public class RobotScript {
 		robot.mouseMove(TaobaoOption.closeTagBtn.getX(), TaobaoOption.closeTagBtn.getY());
 	}
 
-	public static boolean downloadSkuDetailFile(Robot robot, Clipboard clipboard, StringSelection stringSelection,
+	public static CommonResult downloadSkuDetailFile(Robot robot, Clipboard clipboard, StringSelection stringSelection,
 			String sourceIdStr) {
 		clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 		String targetUrl = "https://detail.1688.com/offer/" + sourceIdStr + ".html";
@@ -69,8 +71,9 @@ public class RobotScript {
 		robot.keyRelease(KeyEvent.VK_ENTER);
 		randomizedDelay(robot, pageLoadingDelay); // 等待页面加载
 
-		if (!urlNotChange(robot, targetUrl)) {
-			return false;
+		CommonResult urlMatchResult = urlNotChange(robot, sourceIdStr);
+		if (urlMatchResult.isFail()) {
+			return urlMatchResult;
 		}
 
 		// 鼠标移动到 "复制SKU"
@@ -131,7 +134,9 @@ public class RobotScript {
 				robot.mouseMove(TaobaoOption.closeTagBtn.getX() + i * 4, TaobaoOption.closeTagBtn.getY());
 			}
 		}
-		return true;
+		CommonResult r = new CommonResult();
+		r.setIsSuccess();
+		return r;
 	}
 
 	private static void scrollToEnd(Robot robot) {
@@ -141,7 +146,8 @@ public class RobotScript {
 		}
 	}
 
-	private static boolean urlNotChange(Robot robot, String sourceIdStr) {
+	private static CommonResult urlNotChange(Robot robot, String sourceIdStr) {
+		CommonResult r = new CommonResult();
 //		到地址栏
 		robot.keyPress(KeyEvent.VK_CONTROL);
 		robot.keyPress(KeyEvent.VK_L);
@@ -172,12 +178,20 @@ public class RobotScript {
 			try {
 				// 4. 提取字符串内容
 				String urlInAddress = String.valueOf(contents.getTransferData(DataFlavor.stringFlavor));
-				return urlInAddress != null && urlInAddress.contains(urlInAddress);
+
+				if (urlInAddress != null && urlInAddress.contains(sourceIdStr)) {
+					r.setIsSuccess();
+				} else {
+					r.setMessage("product ID: " + sourceIdStr + ", 跳转至: " + urlInAddress);
+				}
+				return r;
+
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
 		}
-		return false;
+		r.setMessage("content 内容异常");
+		return r;
 	}
 
 	public static void openNewTab(Robot robot) {
