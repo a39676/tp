@@ -25,12 +25,12 @@ import javax.imageio.ImageIO;
 
 public class DewatermarkWebExample {
 
-	private static String inputFolderStr = System.getProperty("user.home") + "/tmp" + "/超优国产4mm云雾彩玻璃米珠 手工diy 串珠手链汉服发簪散珠材料";
+	private static String inputFolderStr = System.getProperty("user.home") + "/tmp" + "/国产超优4mm菱形幻彩火磨珠手工diy串珠手链项链饰品配件散珠材料";
 	private static String outputFolderStr = inputFolderStr + "/output";
 	private static String url = "https://api.dewatermark.ai/api/object_removal/v5/erase_watermark";
 	private static String boundary = "----geckoformboundary" + UUID.randomUUID().toString().replace("-", "");
-	private static String authorization = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJpZ25vcmUiLCJwbGF0Zm9ybSI6IndlYiIsImlzX3BybyI6ZmFsc2UsImV4cCI6MTc5NjYxNzUzM30.zWGUcJSIJ1A7W_DFFjp__NjmfQDo-OyMDU6d0fAdDU4";
-	private static String xFirebaseToken = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjgxODA1ZTc2ZmQ1ZmEyZmQ5MWMyYmIzOWU0YjdlZjA1NDY5YmRkY2UiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3NlY3VyZXRva2VuLmdvb2dsZS5jb20vZGV3YXRlcm1hcmstYmU5OTEiLCJhdWQiOiJkZXdhdGVybWFyay1iZTk5MSIsImF1dGhfdGltZSI6MTc4MTc3ODQ2NSwidXNlcl9pZCI6IldGM09FcFF3a1ZVNUptU1pZYllTQlQ0dm53ZTIiLCJzdWIiOiJXRjNPRXBRd2tWVTVKbVNaWWJZU0JUNHZud2UyIiwiaWF0IjoxNzk2NjE3MjMyLCJleHAiOjE3OTY2MjA4MzIsImVtYWlsIjoiYXJrXzFAemhhbmczLnh5eiIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJmaXJlYmFzZSI6eyJpZGVudGl0aWVzIjp7ImVtYWlsIjpbImFya18xQHpoYW5nMy54eXoiXX0sInNpZ25faW5fcHJvdmlkZXIiOiJwYXNzd29yZCJ9fQ.bvOTMBiYlKjupEsnS_a96GCQYXXQcVdfYzZSMSjUjuGjDfQ2e42rlwHfxM8fneuHkpvL_nRnYayJsqTTV0-1A5aganhx-PYTYOI4FY9r2W8QgFm_86PsfxIpPKTLW2WIjpwZdzAGm5QGJ8IZ9-xNknWoNN9VMhVH0wDI3Rv_A3NtQ9tHGV08f1fkPAfxx7RLkauqEzy_-jWKHMQHKISTymXPugxaNW1zHhKLJEgMAjOWfeh_GlqqFlVh8pRdNGAIyh4zB9Igx7WTI5msAX81tPD97hmgIoijR7ACrzjfARcYBPYmUx2V2i-b-EL7jFvYIR1KY5e9kqPwe26qy-V4Tg";
+	private static String authorization = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJpZ25vcmUiLCJwbGF0Zm9ybSI6IndlYiIsImlzX3BybyI6ZmFsc2UsImV4cCI6MTc5NzkwOTg0NX0._oXBgJfaNwhvrLaUVWu61gE5uruYNymBChsGk1gnOCE";
+	private static String xFirebaseToken = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjgxODA1ZTc2ZmQ1ZmEyZmQ5MWMyYmIzOWU0YjdlZjA1NDY5YmRkY2UiLCJ0eXAiOiJKV1QifQ.eyJuYW1lIjoiRGFXZW4gQ2hhbiIsInBpY3R1cmUiOiJodHRwczovL2xoMy5nb29nbGV1c2VyY29udGVudC5jb20vYS9BQ2c4b2NKSDFJaGhKSVB0WU9uVnVpTEFVQVhyRG1Mb3pSTUlwb2NONVBXSHpqWV9OZ0tGPXM5Ni1jIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL2Rld2F0ZXJtYXJrLWJlOTkxIiwiYXVkIjoiZGV3YXRlcm1hcmstYmU5OTEiLCJhdXRoX3RpbWUiOjE3NzYyMjMwNTIsInVzZXJfaWQiOiJMdmhqbmNOUDhiV084WXdiSGhSem5UeDVuR0syIiwic3ViIjoiTHZoam5jTlA4YldPOFl3YkhoUnpuVHg1bkdLMiIsImlhdCI6MTc5NzkwOTE5MywiZXhwIjoxNzk3OTEyNzkzLCJlbWFpbCI6InEzOTY3NkBnbWFpbC5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiZmlyZWJhc2UiOnsiaWRlbnRpdGllcyI6eyJnb29nbGUuY29tIjpbIjExMzM3MTI5MDc4ODYyMTY5Nzc3MCJdLCJlbWFpbCI6WyJxMzk2NzZAZ21haWwuY29tIl19LCJzaWduX2luX3Byb3ZpZGVyIjoiZ29vZ2xlLmNvbSJ9fQ.EgtOc8qQ6acV6VNpTzOjTeJ3mycsy-lt66ohxoAJlb9C7RF0iMdVZQ4reraL2CUaFz1J_85BpvPoa4TgCxK8xszbCK-ge4tDcVClvZAe7hDNejeyKBSsL-XpqB6FfCpfL2UEAb20kAYMHKqPeXllK2ZC5R-zFIC--uJKMU_7Rt6-wp_u3AREU91eZCo_uxgF4WSxxhZ9B6MAlQgO3-QKGiR79G6OpWTJQKpczrSd_kuGoDWDawtd7eWBoI85bKmbnPsn7hN_jfJLVrxj4epIkN_npHpOLQXmU8Hx5nj1JpjPcxiRdDydFRRZX5X3DhWdZ0WWPqk_dXnSn8_KL3ZhjQ";
 
 	public static void main(String[] args) {
 		File inputFolder = new File(inputFolderStr);
@@ -89,7 +89,7 @@ public class DewatermarkWebExample {
 			Files.write(outputImagePath, responseBytes);
 			System.out.println("Saved image to: " + outputPath.toAbsolutePath());
 		} else {
-			System.out.println("Response Body: " + new String(responseBytes, StandardCharsets.UTF_8));
+//			System.out.println("Response Body: " + new String(responseBytes, StandardCharsets.UTF_8));
 			String jsonStr = new String(responseBytes, StandardCharsets.UTF_8);
 
 			// 匹配 {"edited_image":{"image":"..."}} 中的 Base64 值

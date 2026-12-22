@@ -23,13 +23,17 @@ public class TaobaoSkuNameBuilding {
 	private static Boolean numberFlag = null;
 	private static Boolean replaceDuplicateFlag = null;
 	// 添加统一后缀
-	private static String customSuffix = null;
+	private static List<String> customSuffixes = new ArrayList<>();
 	// 将文本封装成 StringSelection 对象
 	private static StringSelection stringSelection = null;
 	private static Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 	private static Robot robot = null;
 	private static Point lastMousePoint = null;
 	private static int startIndex = 0;
+	
+	static {
+//		customSuffixes.add("100克 约1300颗");
+	}
 
 	public static void main(String[] args) throws InterruptedException {
 		baseSetting();
@@ -45,8 +49,8 @@ public class TaobaoSkuNameBuilding {
 			if (replaceDuplicateFlag == null) {
 				replaceDuplicateFlag = true;
 			}
-			if (customSuffix == null) {
-				customSuffix = " 5个";
+			if (customSuffixes == null || customSuffixes.isEmpty()) {
+				customSuffixes = List.of(" 5个", " 10个", " 20个");
 			}
 		} else if (TaobaoSkuNameBuildingType.BEAD_CREATING.equals(workType)
 				|| TaobaoSkuNameBuildingType.BEAD_EDITING.equals(workType)) {
@@ -56,8 +60,8 @@ public class TaobaoSkuNameBuilding {
 			if (replaceDuplicateFlag == null) {
 				replaceDuplicateFlag = true;
 			}
-			if (customSuffix == null) {
-				customSuffix = "";
+			if (customSuffixes == null) {
+				customSuffixes = List.of("");
 			}
 		}
 	}
@@ -67,28 +71,39 @@ public class TaobaoSkuNameBuilding {
 		String content = ioUtil.getStringFromFile(System.getProperty("user.home") + "/tmp/tmp.txt");
 		String[] linesArray = content.split(System.lineSeparator());
 
-		for (int i = 0; i < linesArray.length; i++) {
-			String line = linesArray[i];
+		list.clear();
+		List<String> baseNames = new ArrayList<>();
+
+		for (String line : linesArray) {
 			if (StringUtils.isNotBlank(line)) {
 				if (line.startsWith("¥") || line.startsWith("库存") || line.equals("0")) {
 					continue;
-				} else {
-					list.add(line);
 				}
+				baseNames.add(line.trim());
 			}
 		}
 
-		if (replaceDuplicateFlag) {
-			System.out.println(removeCommonAffixOrSubstring(list));
+		if (Boolean.TRUE.equals(replaceDuplicateFlag)) {
+			System.out.println(removeCommonAffixOrSubstring(baseNames));
 		}
 
-		for (int i = 0; i < list.size(); i++) {
-			String line = list.get(i);
-			if (!line.contains("#") && numberFlag) {
+		for (int i = 0; i < baseNames.size(); i++) {
+			String line = baseNames.get(i);
+			if (!line.contains("#") && Boolean.TRUE.equals(numberFlag)) {
 				line = i + "# " + line;
 			}
-			list.set(i, line + customSuffix);
+			baseNames.set(i, line);
 		}
+
+		List<String> suffixes = (customSuffixes == null || customSuffixes.isEmpty()) ? List.of("") : customSuffixes;
+
+		for (String suffix : suffixes) {
+			String normalizedSuffix = suffix == null ? "" : suffix;
+			for (String baseName : baseNames) {
+				list.add(baseName + " " + normalizedSuffix);
+			}
+		}
+
 		System.out.println(list);
 	}
 
@@ -127,12 +142,9 @@ public class TaobaoSkuNameBuilding {
 						|| workType == TaobaoSkuNameBuildingType.BEAD_EDITING) {
 					beadMode(list.get(i));
 				} else if (workType == TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING) {
-					creamGluedMode(list.get(i), i);
+					boolean isFirst = i == 0;
+					creamGluedMode(list.get(i), isFirst);
 				}
-			}
-
-			if (workType == TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING) {
-				creamGluedMode("一套" + list.size() + "个", list.size() + 1);
 			}
 
 			System.out.println("操作完成！");
@@ -180,7 +192,7 @@ public class TaobaoSkuNameBuilding {
 		}
 	}
 
-	private static void creamGluedMode(String skuname, int index) {
+	private static void creamGluedMode(String skuname, boolean isFirst) {
 		stringSelection = new StringSelection(skuname);
 		clipboard.setContents(stringSelection, null);
 		System.out.println("成功将文本放入剪贴板：" + skuname);
@@ -199,7 +211,7 @@ public class TaobaoSkuNameBuilding {
 		robot.delay(delay);
 
 		// 第一个SKU要多按一次tab
-		if (index == startIndex) {
+		if (isFirst) {
 			robot.keyPress(KeyEvent.VK_TAB); // 按下 TAB 键
 			robot.keyRelease(KeyEvent.VK_TAB); // 释放 TAB 键
 			robot.delay(delay);
