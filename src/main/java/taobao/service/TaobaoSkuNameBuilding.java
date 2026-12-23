@@ -30,9 +30,9 @@ public class TaobaoSkuNameBuilding {
 	private static Robot robot = null;
 	private static Point lastMousePoint = null;
 	private static int startIndex = 0;
-	
+
 	static {
-//		customSuffixes.add("100克 约1300颗");
+		customSuffixes.add("5个");
 	}
 
 	public static void main(String[] args) throws InterruptedException {
@@ -103,6 +103,10 @@ public class TaobaoSkuNameBuilding {
 				list.add(baseName + " " + normalizedSuffix);
 			}
 		}
+
+		list.add("自选10个 下单备注 或随机发货");
+		list.add("自选20个 下单备注 或随机发货");
+		list.add("自选30个 下单备注 或随机发货");
 
 		System.out.println(list);
 	}
