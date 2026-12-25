@@ -46,8 +46,8 @@ public class ProductSourceChecking {
 	// === 新增：分批查询与批次间隔配置（5~15个/批，间隔5~10分钟） ===
 	private static final int MIN_BATCH_SIZE = 5;
 	private static final int MAX_BATCH_SIZE = 15;
-	private static final int MIN_BATCH_INTERVAL_MINUTES = 5;
-	private static final int MAX_BATCH_INTERVAL_MINUTES = 10;
+	private static final int MIN_BATCH_INTERVAL_MINUTES = 3;
+	private static final int MAX_BATCH_INTERVAL_MINUTES = 5;
 
 	private static final int CLOSE_TAB_REPEAT_COUNT = 10;
 	private static final int CLOSE_TAB_INTERVAL_MS = 180;
