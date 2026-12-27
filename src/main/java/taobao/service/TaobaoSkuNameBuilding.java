@@ -104,9 +104,11 @@ public class TaobaoSkuNameBuilding {
 			}
 		}
 
-		list.add("自选10个 下单备注 或随机发货");
-		list.add("自选20个 下单备注 或随机发货");
-		list.add("自选30个 下单备注 或随机发货");
+		if (TaobaoSkuNameBuildingType.CREAM_GLUE_EDITING.equals(workType)) {
+			list.addFirst("自选30个 下单备注 或随机发货");
+			list.addFirst("自选20个 下单备注 或随机发货");
+			list.addFirst("自选10个 下单备注 或随机发货");
+		}
 
 		System.out.println(list);
 	}

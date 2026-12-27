@@ -30,6 +30,7 @@ public class TaobaoOption {
 	public static final Path NEW_INFO = Paths.get(userHome, "optionFile", "tp", "taobao", "newSkuInfo");
 	public static final Path OLD_INFO = Paths.get(userHome, "optionFile", "tp", "taobao", "oldSkuInfo");
 	public static final Path UPDATE_INFO = Paths.get(userHome, "optionFile", "tp", "taobao", "updateInfo");
+	public static final Path SCREENSHOT = Paths.get(userHome, "optionFile", "tp", "taobao", "screenshot");
 
 	public static final Path ID_LIST = Paths.get(userHome, "optionFile", "tp", "taobao", "sourceIdList.txt");
 

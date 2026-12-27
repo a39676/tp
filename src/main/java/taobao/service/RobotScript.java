@@ -14,6 +14,8 @@ import auxiliaryCommon.pojo.result.CommonResult;
 
 public class RobotScript {
 
+	public static final SkuScreenshotCacheService SCREENSHOT_CACHE = new SkuScreenshotCacheService();
+
 	private static Integer normalDelay = 500;
 	private static Integer pageLoadingDelay = 10000;
 	private static Double randomDelayRate = 0.33;
@@ -55,36 +57,31 @@ public class RobotScript {
 		// 鼠标移动到 "复制SKU"
 		robot.mouseMove(TaobaoOption.copySkuBtn.getX(), TaobaoOption.copySkuBtn.getY());
 		randomizedDelay(robot, normalDelay);
-		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		clickWithCapture(robot, "copySkuBtn", pageLoadingDelay); // 等待"复制SKU"列表子页面加载
 		randomizedDelay(robot, pageLoadingDelay); // 等待"复制SKU"列表子页面加载
 
 		// 勾选所有SKU
 		robot.mouseMove(TaobaoOption.allSkuCheckBox.getX(), TaobaoOption.allSkuCheckBox.getY());
 		randomizedDelay(robot, normalDelay);
-		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		clickWithCapture(robot, "allSkuCheckBox", normalDelay);
 		randomizedDelay(robot, normalDelay);
 
 		// 点击"复制导出"
 		robot.mouseMove(TaobaoOption.exportBtn.getX(), TaobaoOption.exportBtn.getY());
 		randomizedDelay(robot, normalDelay);
-		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		clickWithCapture(robot, "exportBtn", normalDelay);
 		randomizedDelay(robot, normalDelay);
 
 		// 点击"导出文本"
 		robot.mouseMove(TaobaoOption.exportAsTextBtn.getX(), TaobaoOption.exportAsTextBtn.getY());
 		randomizedDelay(robot, normalDelay);
-		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		clickWithCapture(robot, "exportAsTextBtn", normalDelay);
 		randomizedDelay(robot, normalDelay);
 
 		// 点击"空白处"
 		robot.mouseMove(TaobaoOption.blankPlace.getX(), TaobaoOption.blankPlace.getY());
 		randomizedDelay(robot, normalDelay);
-		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		clickWithCapture(robot, "blankPlace", normalDelay);
 		randomizedDelay(robot, normalDelay);
 
 		// 30% 概率调用 scrollToEnd
@@ -95,18 +92,24 @@ public class RobotScript {
 			scrollToEnd(robot);
 
 			randomizedDelay(robot, normalDelay);
-			robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-			robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+			clickWithCapture(robot, "bottomRecomendBar", pageLoadingDelay); // 等待页面加载
 
 			randomizedDelay(robot, pageLoadingDelay); // 等待页面加载
 
 			// 尝试点击关闭标签, 多次位移点击 防止关闭按钮位移
 			// 如果直接使用 CTRL + W 可能会在未打开新标签的情况下，关闭整个浏览器
 			robot.mouseMove(TaobaoOption.closeTagBtn.getX(), TaobaoOption.closeTagBtn.getY());
-			for (int i = 0; i < 15; i++) {
+			int tryClickCount = 15;
+			for (int i = 0; i < tryClickCount; i++) {
 				randomizedDelay(robot, normalDelay);
-				robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-				robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+				if (i == 0) {
+					clickWithCapture(robot, "closeTagBtn_" + i, 0);
+				} else if (i == tryClickCount - 1) {
+					clickWithCapture(robot, "closeTagBtn_" + i, 0);
+				} else {
+					robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+					robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+				}
 				robot.mouseMove(TaobaoOption.closeTagBtn.getX() + i * 4, TaobaoOption.closeTagBtn.getY());
 			}
 		}
@@ -215,5 +218,15 @@ public class RobotScript {
 		randomizedDelay(robot, normalDelay);
 		robot.keyRelease(KeyEvent.VK_CONTROL);
 		randomizedDelay(robot, normalDelay);
+	}
+
+	private static void clickWithCapture(Robot robot, String actionTag, int postClickDelayMs) {
+		SCREENSHOT_CACHE.captureBeforeClick(robot, actionTag);
+		robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+		robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+		if (postClickDelayMs > 0) {
+			randomizedDelay(robot, postClickDelayMs);
+		}
+		SCREENSHOT_CACHE.captureAfterClick(robot, actionTag);
 	}
 }
